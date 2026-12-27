@@ -1,0 +1,28 @@
+name = "mcts"
+seed = 42
+dataset_path = "tests/fixtures/sample_problems.jsonl"
+output_dir = "runs"
+
+[generator]
+kind = "mock"
+id = "mock-reasoner-v1"
+base_accuracy = 0.45
+
+[strategy]
+kind = "mcts"
+iterations = 8
+max_depth = 3
+exploration_c = 1.414
+
+[[verifiers]]
+kind = "step_arithmetic"
+id = "step_arithmetic"
+
+[[verifiers]]
+kind = "rule_consistency"
+id = "rule_consistency"
+
+[budget]
+max_candidates = 8
+max_verifier_calls = 16
+concurrency_limit = 2

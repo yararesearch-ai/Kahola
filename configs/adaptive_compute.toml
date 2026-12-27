@@ -1,0 +1,35 @@
+name = "adaptive_compute"
+seed = 42
+dataset_path = "tests/fixtures/sample_problems.jsonl"
+output_dir = "runs"
+
+[generator]
+kind = "mock"
+id = "mock-reasoner-v1"
+base_accuracy = 0.45
+
+[strategy]
+kind = "adaptive"
+initial_n = 2
+step_n = 2
+max_n = 8
+confidence_threshold = 0.85
+consensus_threshold = 0.75
+selection = "weighted_majority"
+
+[strategy.escalation_verifier]
+kind = "step_arithmetic"
+id = "step_arithmetic_escalated"
+
+[[verifiers]]
+kind = "rule_format"
+id = "rule_format"
+
+[[verifiers]]
+kind = "step_arithmetic"
+id = "step_arithmetic"
+
+[budget]
+max_candidates = 8
+max_verifier_calls = 32
+concurrency_limit = 4

@@ -1,0 +1,27 @@
+name = "parallel_distill_refine"
+seed = 42
+dataset_path = "tests/fixtures/sample_problems.jsonl"
+output_dir = "runs"
+
+[generator]
+kind = "mock"
+id = "mock-reasoner-v1"
+base_accuracy = 0.45
+
+[strategy]
+kind = "parallel_distill_refine"
+num_candidates = 4
+prefer_refined = false
+
+[[verifiers]]
+kind = "step_arithmetic"
+id = "step_arithmetic"
+
+[[verifiers]]
+kind = "rule_consistency"
+id = "rule_consistency"
+
+[budget]
+max_candidates = 5
+max_verifier_calls = 10
+concurrency_limit = 4

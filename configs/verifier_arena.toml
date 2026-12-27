@@ -1,0 +1,37 @@
+name = "verifier_arena"
+seed = 42
+dataset_path = "tests/fixtures/sample_problems.jsonl"
+output_dir = "runs"
+cache_path = "runs/cache/arena_trajectories.jsonl"
+
+[generator]
+kind = "mock"
+id = "mock-reasoner-v1"
+base_accuracy = 0.40
+
+[strategy]
+kind = "best_of_n"
+n = 8
+selection = "verifier_argmax"
+
+[[verifiers]]
+kind = "rule_format"
+id = "rule_format"
+
+[[verifiers]]
+kind = "rule_consistency"
+id = "rule_consistency"
+
+[[verifiers]]
+kind = "step_arithmetic"
+id = "step_arithmetic"
+
+[[verifiers]]
+kind = "ensemble"
+id = "ensemble"
+weights = [0.10, 0.30, 0.60]
+
+[budget]
+max_candidates = 8
+max_verifier_calls = 32
+concurrency_limit = 4

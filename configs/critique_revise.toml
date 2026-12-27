@@ -1,0 +1,29 @@
+name = "critique_revise"
+seed = 42
+dataset_path = "tests/fixtures/sample_problems.jsonl"
+output_dir = "runs"
+
+[generator]
+kind = "mock"
+id = "mock-reasoner-v1"
+base_accuracy = 0.45
+
+[strategy]
+kind = "critique_revise"
+max_rounds = 4
+stop_threshold = 0.85
+select_best = true
+
+[[verifiers]]
+kind = "step_arithmetic"
+id = "step_arithmetic"
+
+[[verifiers]]
+kind = "rule_consistency"
+id = "rule_consistency"
+
+[budget]
+max_candidates = 4
+max_sequential_rounds = 4
+max_verifier_calls = 16
+concurrency_limit = 2

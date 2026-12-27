@@ -1,93 +1,111 @@
-> **KAHOLA = an open research harness for reasoning, verification, search, and test-time compute — with PRMs as one component.**
+# KAHOLA v3 — Master Prompt
 
-That lets you experiment with **PRMs, outcome reward models, verifiers, LLM judges, self-verification, best-of-N, beam search, MCTS, tree search, adaptive compute, process supervision, tool-augmented reasoning, and reasoning traces** without redesigning the framework every time.
-
-Below is the updated master prompt I would give Antigravity.
+> **KAHOLA** — *Reasoning, Verification & Test-Time Compute Research Harness* (part of the YARA Research initiative)
+>
+> **A fast, lightweight, Rust-first open research harness for studying how an inference-time reasoning system should spend computation—with PRMs as one component and the Verifier Arena as a centerpiece.**
 
 ---
 
-# 🚀 KAHOLA 2.0 — Master Prompt for Antigravity
+## Prompt Brief
 
-```text
-You are an expert AI Research Engineer, ML Systems Architect, and Open-Source Framework Engineer.
+You are an expert Rust Systems Architect, AI Research Engineer, ML Infrastructure Engineer, and Open-Source Framework Engineer.
 
-I want you to bootstrap a complete, production-quality, research-grade open-source repository named:
+Bootstrap **KAHOLA**—a production-quality, research-grade, open-source repository written in **Rust**.
 
-KAHOLA
+The purpose of KAHOLA is **NOT** simply to implement Process Reward Models (PRMs). Instead, KAHOLA provides a modular, reproducible research harness for studying:
 
-Full name:
-
-KAHOLA — Reasoning, Verification & Test-Time Compute Research Harness
-
-KAHOLA is part of the YARA Research initiative.
-
-The purpose of KAHOLA is NOT simply to implement Process Reward Models (PRMs).
-
-Instead, KAHOLA should provide a modular research framework for studying:
-
-1. LLM reasoning
+1. LLM reasoning (both standard and native long-CoT reasoning models)
 2. Process supervision
-3. Process Reward Models (PRMs)
+3. Process Reward Models (PRMs — both discriminative via sidecar/ONNX and generative GenPRMs/ThinkPRM)
 4. Outcome Reward Models (ORMs)
-5. LLM-based verifiers
+5. LLM-based judges & generative verifiers
 6. Self-verification
 7. Critique and refinement
 8. Search over reasoning trajectories
-9. Best-of-N
-10. Beam Search
+9. Best-of-N & Majority / Weighted Voting (self-consistency)
+10. Beam Search & Diverse Verifier Tree Search (DVTS)
 11. Tree Search
 12. Monte Carlo Tree Search (MCTS)
-13. Test-Time Compute (TTC)
+13. Test-Time Compute (TTC) — internal/sequential and external/parallel
 14. Adaptive / budget-aware inference
 15. Step-level and trajectory-level scoring
-16. Tool-augmented reasoning
-17. Reasoning trace evaluation
-18. Verifier calibration and reliability
+16. Tool-augmented & RLVR-style programmatic reasoning and verification
+17. Reasoning trace evaluation (including thinking vs. final-answer separation)
+18. Verifier calibration, reliability, and head-to-head benchmarking (**Verifier Arena**)
 19. Evaluation of reasoning robustness
 20. Research into scaling inference-time compute
 
-The framework should allow researchers to plug different generators, verifiers, search algorithms, reward models, datasets and compute budgets together without modifying the core architecture.
+Researchers must be able to plug different generators, verifiers, reward aggregators, search/selection strategies, datasets, sandboxes, and compute budgets together without modifying the core architecture.
 
-==================================================
-1. CORE RESEARCH THESIS
-==================================================
+---
 
-KAHOLA should investigate the following fundamental question:
+## 1. Core Research Thesis
 
-"Given a problem, how can additional inference-time computation, verification, search, and feedback be used to improve the probability that an LLM produces a correct answer?"
+KAHOLA investigates the fundamental question:
 
-Represent the problem as:
+> *"Given a problem and a compute budget, how can internal thinking, additional inference-time computation, verification, search, and feedback be used to improve the probability that an LLM produces a correct answer—and which verifiers actually select correct reasoning?"*
 
-Problem
-   ↓
-Generator
-   ↓
-Candidate Reasoning Trajectories
-   ↓
-Verifier / Reward Model
-   ↓
-Search / Selection / Refinement
-   ↓
-Final Answer
-   ↓
-Evaluation
+Represent the pipeline as:
+
+```text
+                        Problem (+ optional ground truth)
+                                       │
+                                       ▼
+                        ┌─────────────────────────────┐
+                        │          Generator          │ ◄── internal effort / budget
+                        │ (OpenAI-compat, vLLM,       │
+                        │  SGLang, Ollama, Anthropic, │
+                        │  Generic HTTP, Mock)        │
+                        └──────────────┬──────────────┘
+                                       │  candidate reasoning trajectories
+                                       ▼
+                        ┌─────────────────────────────┐
+                        │      Trajectory Cache       │ ◄── SHA-256 keyed JSONL
+                        │ (write-once, replay-many)   │     for zero-cost replays
+                        └──────────────┬──────────────┘
+                                       │
+         ┌─────────────────────────────┼─────────────────────────────┐
+         ▼                             ▼                             ▼
+┌──────────────────┐          ┌──────────────────┐          ┌──────────────────┐
+│    Verifier      │          │  Search / Select │          │  Refinement      │
+│ ├── Rule / Exact │          │ ├── Direct       │          │ ├── Self-verify  │
+│ ├── GenPRM/Judge │          │ ├── Best-of-N    │          │ ├── Critique →   │
+│ ├── PRM (sidecar)│          │ ├── MajorityVote │          │ │   revise       │
+│ ├── ORM (sidecar)│          │ ├── WeightedVote │          │ └── Parallel-    │
+│ ├── Symbolic     │          │ ├── Beam / DVTS  │          │     Distill-     │
+│ ├── Tool/Sandbox │          │ ├── Tree / MCTS  │          │     Refine       │
+│ ├── Ensemble     │          │ └── Adaptive     │          └──────────────────┘
+│ └── Hybrid       │          └────────┬─────────┘
+└────────┬─────────┘                   │
+         └──────────────┬──────────────┘
+                        ▼
+                 Compute Budget
+                        │
+                        ▼
+                  Final Answer
+                        │
+                        ▼
+              Evaluator & Exporter
+```
 
 The framework must support experiments comparing:
 
-A. Direct generation
-B. Best-of-N
-C. Beam Search
-D. Step-wise verification
-E. PRM-guided search
-F. ORM-guided selection
-G. Critique → revise
-H. Generate → verify → regenerate
-I. Tree Search
-J. MCTS
-K. Adaptive test-time compute
-L. Multi-verifier consensus
-M. Tool-assisted reasoning
-N. Hybrid search + verification
+- **A.** Direct generation (baseline, including internal reasoning-effort sweeps)
+- **B.** Best-of-N (random, oracle/Pass@N, majority vote, weighted vote)
+- **C.** Beam Search & DVTS (Diverse Verifier Tree Search)
+- **D.** Step-wise verification
+- **E.** PRM-guided search (discriminative sidecar PRM and generative GenPRM/ThinkPRM)
+- **F.** ORM-guided selection
+- **G.** Critique → revise
+- **H.** Generate → verify → regenerate
+- **I.** Tree Search
+- **J.** MCTS
+- **K.** Adaptive test-time compute
+- **L.** Multi-verifier consensus & disagreement analysis
+- **M.** Tool-assisted / RLVR programmatic verification
+- **N.** Hybrid search + verification
+- **O.** Parallel-Distill-Refine / Tournament voting
+- **P.** **Verifier Arena** (head-to-head verifier benchmarking on identical cached trajectories)
 
 The research objective is to measure whether additional inference-time computation actually improves:
 
@@ -100,1515 +118,901 @@ The research objective is to measure whether additional inference-time computati
 - latency
 - compute utilization
 
-==================================================
-2. IMPORTANT ARCHITECTURAL PRINCIPLE
-==================================================
+---
 
-DO NOT make ProcessRewardModel the center of the architecture.
+## 2. Important Architectural Principles
 
-PRM must be one implementation of a generic Verifier interface.
+### Do NOT make ProcessRewardModel the center of the architecture
 
-The abstraction should look like:
+PRM must be **one implementation** of a generic `Verifier` trait:
 
+```text
 Generator
     ↓
-Candidate
+Trajectory (Candidate)
     ↓
 Verifier
-    ├── PRM
-    ├── ORM
+    ├── Rule-based / Exact-match verifier
+    ├── GenPRM / ThinkPRM (generative CoT verifier)
+    ├── Discriminative PRM (via HTTP sidecar or optional ONNX)
+    ├── ORM (via HTTP sidecar, generative prompt, or optional ONNX)
     ├── LLM Judge
-    ├── Rule-based verifier
-    ├── Unit-test verifier
-    ├── Symbolic verifier
-    ├── Tool-based verifier
+    ├── Symbolic verifier (via HTTP sidecar / external solver)
+    ├── Unit-test / Tool-based verifier (via Sandbox trait)
     ├── Ensemble verifier
     └── Hybrid verifier
-
-Verifier
     ↓
-Search Strategy
-    ├── Greedy
-    ├── Best-of-N
-    ├── Beam
+Search / Selection Strategy
+    ├── Direct (Greedy / Single-shot)
+    ├── Best-of-N (argmax, majority vote, weighted majority)
+    ├── Beam Search
+    ├── DVTS (Diverse Verifier Tree Search)
     ├── Tree Search
     ├── MCTS
+    ├── Parallel-Distill-Refine / Tournament
     └── Adaptive Search
-
-Search
     ↓
-Selected trajectory
-    ↓
-Final Answer
-    ↓
-Evaluator
+Selected Trajectory → Final Answer → Evaluator → Metrics & Export
 ```
 
-Every major component must have a clean interface so that researchers can replace implementations without rewriting the rest of the framework.
+### Centerpiece Feature: The Verifier Arena
 
-==================================================
-3. DESIGN PRINCIPLES
-==================================================
+Given the **same cached set of generated trajectories** for a benchmark dataset:
 
-Follow these principles:
+- Pit PRMs, GenPRMs, ORMs, LLM judges, rule-based verifiers, symbolic verifiers, tool-based verifiers, and ensembles head-to-head against ground truth.
+- Measure which verifiers actually select correct reasoning, localize the first erroneous step, calibrate confidence, and justify their own verification compute cost.
+- Re-run verifier experiments without regenerating rollouts or wasting GPU/API budgets.
+
+---
+
+## 3. Design Principles
+
+Follow these principles throughout the repository:
 
 - Research-first
-- Modular
-- Reproducible
+- Modular (clean Rust trait boundaries)
+- Reproducible (deterministic seeds, config/manifest snapshots, git SHA)
 - Model-agnostic
 - Provider-agnostic
 - Dataset-agnostic
-- Hardware-aware
+- Hardware-aware (graceful degradation via servers/sidecars)
 - Experiment-driven
 - Extensible
-- Type-safe
+- Type-safe (leverage Rust's type system & algebraic enums)
 - Minimal unnecessary dependencies
 - Excellent documentation
 - Deterministic where possible
 - Explicit experiment configuration
 - Clear separation between research code and infrastructure
+- Honest compute accounting (generator *and* verifier compute tracked separately and together)
+- Avoid building a giant framework: **KAHOLA must remain lightweight.**
 
-Avoid building a giant framework.
+---
 
-KAHOLA should remain lightweight.
+## 4. Why Rust — and the Sidecar Boundary
 
-==================================================
-4. TECH STACK
-==================================================
+KAHOLA is **Rust-first** for orchestration, async concurrency, caching, evaluation, metrics, and the CLI. Do **not** reimplement PyTorch, Hugging Face Transformers, TRL, or SymPy in Rust.
 
-Primary language:
+| Concern | Implementation | Rationale |
+|---|---|---|
+| Async fan-out, retries, rate limiting, timeouts, cancellation, budget enforcement | **Rust** (`tokio`) | Zero-GIL high-concurrency rollouts, Best-of-N, and Verifier Arena sweeps |
+| Core types, trajectory cache, deterministic hashing, metrics, CLI | **Rust** (`serde`, `sha2`, `clap`) | Single fast binary, strong compile-time invariants, reproducible JSONL artifacts |
+| LLM / reasoning model inference | **HTTP backends** (`vLLM`, `SGLang`, `Ollama`, OpenAI-compatible, Anthropic-compatible, generic HTTP) | `SGLang` and `vLLM` already own prefix/radix caching and GPU kernels; Rust excels as the orchestrator |
+| Discriminative PRMs/ORMs, SymPy, Lean/formal provers, Python-only tools | **Optional HTTP Sidecar** (`POST /verify`) or future `ort` (ONNX Runtime) feature | Keeps the core harness tiny, fast, and vendor-free while giving full access to the Python ML ecosystem |
+| Model training (PRM/ORM/SFT/DPO/GRPO/RLVR) | **External Python trainers** (TRL / Open-R1 / VeRL) | KAHOLA exports validated JSONL/Parquet training datasets instead of maintaining bespoke Rust trainers |
 
-Python >= 3.11
+---
 
-Core:
+## 5. Tech Stack
 
-- PyTorch
-- Hugging Face Transformers
-- Hugging Face Datasets
-- TRL where useful
-- Accelerate
-- Safetensors
+- **Language:** Rust (stable, Edition 2021+)
+- **Async Runtime & HTTP:** `tokio`, `reqwest`, `futures`, `async-trait`
+- **Serialization & Config:** `serde`, `serde_json`, `toml` (primary config format; YAML optional if desired)
+- **CLI:** `clap` (derive)
+- **Errors & Logging:** `thiserror` (library errors), `anyhow` (CLI boundary), `tracing` + `tracing-subscriber`
+- **Hashing, IDs, Time, RNG:** `sha2`, `uuid`, `chrono`, `rand` (seeded)
+- **Testing:** `cargo test`, `tokio::test`, `wiremock` (mock HTTP servers — no live GPUs or APIs required)
+- **Quality Gates:** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+- **Optional Future Features (behind Cargo feature flags):**
+  - `parquet` (Arrow/Parquet export and loading)
+  - `onnx` (`ort` for local small classifier PRMs/ORMs)
+  - Experiment-tracker exporters (local JSON/JSONL always built-in; optional W&B / MLflow HTTP hooks — never mandatory)
+- **External Integrations (never mandatory):**
+  - `vLLM` (OpenAI-compatible server)
+  - `SGLang` (OpenAI-compatible server; strong prefix/radix caching for branching search)
+  - `Ollama`
+  - OpenAI-compatible & Anthropic-compatible APIs
+  - Generic HTTP model/verifier sidecars
 
-Configuration:
+Do not make cloud APIs or external experiment trackers mandatory.
 
-- Pydantic v2
-- YAML
+---
 
-CLI:
+## 6. Repository Architecture (Target Layout)
 
-- Typer
+Start as a **single lean Cargo crate** with clear module boundaries. Split into a Cargo workspace only later if build times or optional heavy features (`onnx`, `parquet`) justify it. Implement modules **by phase** (Section 29) — do not generate empty stubs for future phases.
 
-Logging:
-
-- standard logging OR Loguru
-
-Testing:
-
-- Pytest
-
-Experiment tracking:
-
-Design an abstraction that can support:
-
-- MLflow
-- Weights & Biases
-- local JSON/JSONL logging
-
-Do not hard-depend on an external experiment tracker.
-
-Data:
-
-- JSONL
-- Hugging Face Datasets
-- Parquet where useful
-
-Optional integrations:
-
-- vLLM
-- Ollama
-- OpenAI-compatible APIs
-- Anthropic-compatible APIs
-- local Hugging Face models
-
-Do not make cloud APIs mandatory.
-
-==================================================
-5. PYTHON PACKAGE ARCHITECTURE
-==================================================
-
-Create the following structure:
-
+```text
 kahola/
-│
-├── pyproject.toml
+├── Cargo.toml
+├── Cargo.lock
 ├── README.md
 ├── LICENSE
 ├── CONTRIBUTING.md
 ├── CHANGELOG.md
 ├── .gitignore
-├── Makefile
+├── Makefile / justfile
 │
 ├── configs/
-│   ├── default.yaml
-│   ├── experiments/
-│   │   ├── baseline.yaml
-│   │   ├── best_of_n.yaml
-│   │   ├── prm_search.yaml
-│   │   ├── beam_search.yaml
-│   │   ├── mcts.yaml
-│   │   └── adaptive_compute.yaml
-│   │
-│   └── models/
-│       └── local.yaml
+│   ├── default.toml
+│   ├── models/
+│   │   └── local.toml
+│   └── experiments/
+│       ├── baseline.toml
+│       ├── best_of_n.toml
+│       ├── prm_search.toml
+│       ├── beam_search.toml
+│       ├── mcts.toml
+│       ├── self_verification.toml
+│       ├── adaptive_compute.toml
+│       ├── verifier_arena.toml
+│       └── compute_scaling.toml
 │
-├── kahola/
-│   │
-│   ├── __init__.py
+├── src/
+│   ├── lib.rs
+│   ├── main.rs                    # CLI entrypoint (clap)
+│   ├── error.rs                   # Typed domain errors (thiserror)
+│   ├── config.rs                  # Typed experiment/model configs (serde + toml)
 │   │
 │   ├── core/
-│   │   ├── __init__.py
-│   │   ├── types.py
-│   │   ├── candidate.py
-│   │   ├── trajectory.py
-│   │   ├── interfaces.py
-│   │   └── budget.py
+│   │   ├── mod.rs
+│   │   ├── types.rs               # Problem, Step, TokenUsage, ComputeCost, ReasoningEffort
+│   │   ├── candidate.rs           # Candidate wrapper & ranking metadata
+│   │   ├── trajectory.rs          # Trajectory (thinking vs. output split)
+│   │   ├── verification.rs        # VerificationResult, Verdict, StepScore
+│   │   ├── budget.rs              # ComputeBudget & BudgetController
+│   │   └── traits.rs              # Generator, Verifier, RewardAggregator, SearchStrategy,
+│   │                              # Evaluator, Sandbox, DatasetAdapter
 │   │
 │   ├── generation/
-│   │   ├── __init__.py
-│   │   ├── base.py
-│   │   ├── transformers.py
-│   │   ├── vllm.py
-│   │   ├── ollama.py
-│   │   └── openai_compatible.py
+│   │   ├── mod.rs
+│   │   ├── mock.rs                # Deterministic mock generator for tests/demos
+│   │   ├── openai_compat.rs       # Works with vLLM, SGLang, Ollama, hosted APIs
+│   │   ├── anthropic_compat.rs    # Optional Anthropic-compatible adapter
+│   │   └── http_generic.rs        # Generic configurable HTTP adapter
 │   │
 │   ├── verification/
-│   │   ├── __init__.py
-│   │   ├── base.py
-│   │   ├── prm.py
-│   │   ├── orm.py
-│   │   ├── llm_judge.py
-│   │   ├── rule_based.py
-│   │   ├── symbolic.py
-│   │   ├── tool_verifier.py
-│   │   └── ensemble.py
+│   │   ├── mod.rs
+│   │   ├── rule.rs                # Deterministic / exact-match / normalized math checks
+│   │   ├── gen_prm.rs             # Generative PRM / ThinkPRM (CoT critique + verdict)
+│   │   ├── llm_judge.rs           # General LLM-as-a-judge verifier
+│   │   ├── http_sidecar.rs        # Generic HTTP verifier (PyTorch PRM, ORM, SymPy, Lean)
+│   │   ├── tool.rs                # Sandbox-backed code / test / SQL / schema verifier
+│   │   └── ensemble.rs            # Voting, weighted averaging, disagreement detection
 │   │
 │   ├── rewards/
-│   │   ├── __init__.py
-│   │   ├── process_reward.py
-│   │   ├── outcome_reward.py
-│   │   ├── calibration.py
-│   │   └── aggregation.py
+│   │   ├── mod.rs
+│   │   ├── aggregation.rs         # mean, min, weighted_mean, product, cumulative, discounted, learned
+│   │   └── calibration.rs         # Temperature scaling, reliability bins, ECE
+│   │
+│   ├── sandbox/
+│   │   ├── mod.rs
+│   │   └── subprocess.rs          # Timeout + resource-limited runner (pluggable Sandbox trait)
 │   │
 │   ├── search/
-│   │   ├── __init__.py
-│   │   ├── base.py
-│   │   ├── greedy.py
-│   │   ├── best_of_n.py
-│   │   ├── beam.py
-│   │   ├── tree.py
-│   │   ├── mcts.py
-│   │   └── adaptive.py
+│   │   ├── mod.rs
+│   │   ├── direct.rs              # Single-shot / greedy baseline
+│   │   ├── best_of_n.rs           # Best-of-N, majority vote, weighted majority vote
+│   │   ├── beam.rs                # Beam Search (Phase 4)
+│   │   ├── dvts.rs                # Diverse Verifier Tree Search (Phase 4)
+│   │   ├── tree.rs                # Generic Tree Search (Phase 4)
+│   │   ├── mcts.rs                # Monte Carlo Tree Search (Phase 4)
+│   │   ├── refine.rs              # Parallel-Distill-Refine / Tournament voting (Phase 4)
+│   │   └── adaptive.rs            # Budget-aware / uncertainty-triggered escalation
 │   │
 │   ├── reasoning/
-│   │   ├── __init__.py
-│   │   ├── decomposition.py
-│   │   ├── step_parser.py
-│   │   ├── critique.py
-│   │   ├── refinement.py
-│   │   └── self_verification.py
+│   │   ├── mod.rs
+│   │   ├── step_parser.rs         # Parse <think> blocks, reasoning_content, numbered steps
+│   │   ├── decomposition.rs       # Problem decomposition helpers
+│   │   ├── critique.rs            # Self / independent / verifier critique builders
+│   │   └── self_verification.rs   # Generate → Verify → Critique → Revise → Re-verify loop
 │   │
-│   ├── training/
-│   │   ├── __init__.py
-│   │   ├── prm_trainer.py
-│   │   ├── orm_trainer.py
-│   │   ├── preference_trainer.py
-│   │   └── data_collator.py
+│   ├── cache/
+│   │   ├── mod.rs
+│   │   └── jsonl.rs               # Content-addressed JSONL trajectory & verification cache
 │   │
 │   ├── data/
-│   │   ├── __init__.py
-│   │   ├── loaders.py
-│   │   ├── schemas.py
-│   │   ├── parser.py
-│   │   └── transforms.py
+│   │   ├── mod.rs
+│   │   ├── schemas.rs             # Normalized Problem / StepLabel / Reference types
+│   │   ├── loaders.rs             # Generic JSONL loader + MATH-500, AIME, GSM8K, ProcessBench,
+│   │   │                          # LiveCodeBench, PRM-labeled adapters
+│   │   └── export.rs              # Export verified trajectories to RLVR / GRPO / DPO / PRM JSONL
 │   │
 │   ├── evaluation/
-│   │   ├── __init__.py
-│   │   ├── evaluator.py
-│   │   ├── metrics.py
-│   │   ├── calibration.py
-│   │   ├── robustness.py
-│   │   └── efficiency.py
+│   │   ├── mod.rs
+│   │   ├── evaluator.rs           # Ground-truth answer & step evaluation
+│   │   ├── arena.rs               # Verifier Arena runner over cached trajectories
+│   │   ├── metrics.rs             # Accuracy, Pass@k, BoN, P/R/F1, ECE, First-Error, Efficiency
+│   │   ├── robustness.rs          # Variance across seeds, prompts, perturbations
+│   │   └── efficiency.rs          # Accuracy vs. compute / latency / token / cost curves
 │   │
 │   ├── experiments/
-│   │   ├── __init__.py
-│   │   ├── runner.py
-│   │   ├── registry.py
-│   │   └── results.py
+│   │   ├── mod.rs
+│   │   ├── runner.rs              # Reproducible experiment orchestrator
+│   │   ├── registry.rs            # Built-in experiment templates
+│   │   └── results.rs             # Structured run summaries & manifests
 │   │
-│   ├── integrations/
-│   │   ├── __init__.py
-│   │   ├── wandb.py
-│   │   ├── mlflow.py
-│   │   └── tracing.py
+│   ├── integrations/              # Optional, non-mandatory exporters
+│   │   ├── mod.rs
+│   │   └── tracing_export.rs      # Full JSON trace dump (optional W&B / MLflow HTTP hooks)
 │   │
 │   └── utils/
-│       ├── __init__.py
-│       ├── logging.py
-│       ├── reproducibility.py
-│       └── serialization.py
+│       ├── mod.rs
+│       ├── reproducibility.rs     # Seed management, config hashing, git commit lookup
+│       └── serialization.rs       # Atomic writes, JSONL streaming helpers
+│
+├── sidecars/                      # Minimal optional reference sidecars (Python)
+│   └── README.md                  # Spec/examples for PyTorch PRM, ORM, SymPy POST /verify servers
 │
 ├── datasets/
 │   ├── README.md
 │   └── examples/
 │
-├── examples/
-│   ├── baseline.py
-│   ├── best_of_n.py
-│   ├── prm_search.py
-│   ├── beam_search.py
-│   ├── mcts.py
-│   ├── self_verification.py
-│   └── adaptive_compute.py
+├── examples/                      # Runnable cargo examples
+│   ├── baseline.rs
+│   ├── best_of_n.rs
+│   ├── verifier_arena.rs
+│   ├── self_verification.rs
+│   └── adaptive_compute.rs
 │
-├── scripts/
-│   ├── train_prm.py
-│   ├── train_orm.py
-│   ├── evaluate.py
-│   ├── run_search.py
-│   └── run_experiment.py
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── fixtures/
+│       └── sample_problems.jsonl
 │
-└── tests/
-    ├── unit/
-    ├── integration/
-    └── fixtures/
+└── docs/
+    ├── architecture.md
+    ├── concepts.md
+    ├── verifiers.md
+    ├── search.md
+    ├── test_time_compute.md
+    ├── verifier_arena.md
+    ├── sidecar_protocol.md
+    ├── experiments.md
+    ├── datasets.md
+    └── contributing.md
 ```
 
-==================================================
-6. CORE ABSTRACTIONS
-==================================================
+---
 
-Implement strong typed interfaces.
+## 7. Core Abstractions (Traits)
 
-The most important interfaces are:
+All core interfaces must be decoupled from any specific vendor, model, or HTTP library. Use strong typed structs/enums and `async_trait` where object safety (`Arc<dyn Trait>` / `&dyn Trait`) is needed:
 
-Generator
+```rust
+#[async_trait]
+pub trait Generator: Send + Sync {
+    fn id(&self) -> &str;
+    async fn generate(&self, req: &GenerationRequest) -> Result<Trajectory>;
+    async fn generate_batch(&self, reqs: &[GenerationRequest], concurrency: usize) -> Vec<Result<Trajectory>>;
+}
 
-Verifier
+#[async_trait]
+pub trait Verifier: Send + Sync {
+    fn id(&self) -> &str;
+    async fn verify(&self, problem: &Problem, trajectory: &Trajectory) -> Result<VerificationResult>;
+}
 
-RewardModel
+#[async_trait]
+pub trait SearchStrategy: Send + Sync {
+    fn name(&self) -> &str;
+    async fn search(
+        &self,
+        problem: &Problem,
+        generator: &dyn Generator,
+        verifier: Option<&dyn Verifier>,
+        budget: &mut BudgetController,
+    ) -> Result<SearchOutput>;
+}
 
-SearchStrategy
+pub trait RewardAggregator: Send + Sync {
+    fn aggregate(&self, step_scores: &[StepScore], outcome_score: Option<f64>) -> Option<f64>;
+}
 
-Evaluator
+pub trait Evaluator: Send + Sync {
+    fn evaluate(&self, problem: &Problem, trajectory: &Trajectory) -> EvaluationResult;
+}
 
-Experiment
+#[async_trait]
+pub trait Sandbox: Send + Sync {
+    async fn execute(&self, req: &ExecutionRequest) -> Result<ExecutionOutput>;
+}
 
-BudgetController
+pub trait DatasetAdapter: Send + Sync {
+    fn load(&self) -> Result<Vec<Problem>>;
+}
+```
 
+---
+
+## 8. Trajectory Model (Thinking vs. Output Split)
+
+Reasoning trajectories are first-class structured records—never a single opaque string:
+
+```text
 Trajectory
-
-Candidate
-
-Each interface should be independently replaceable.
-
-For example:
-
-class Generator(Protocol):
-    generate(...)
-    
-class Verifier(Protocol):
-    verify(...)
-    
-class SearchStrategy(Protocol):
-    search(...)
-    
-class Evaluator(Protocol):
-    evaluate(...)
-
-Avoid coupling these interfaces to Hugging Face.
-
-==================================================
-7. TRAJECTORY MODEL
-==================================================
-
-Create a first-class reasoning trajectory abstraction.
-
-Example:
-
-Trajectory
-    ├── problem
+    ├── id / problem_id / generator_id / seed / cache_key
+    ├── reasoning_text        (Option<String> — e.g., <think>...</think> or reasoning_content)
     ├── steps[]
-    │    ├── text
-    │    ├── token_ids
     │    ├── step_index
-    │    ├── reward
-    │    ├── verifier_scores
-    │    └── metadata
+    │    ├── text
+    │    ├── token_count      (Option<u32>)
+    │    ├── reward           (Option<f64>)
+    │    ├── verifier_scores  (Map<verifier_id, StepScore>)
+    │    └── metadata         (serde_json::Value)
     │
-    ├── final_answer
-    ├── total_reward
+    ├── answer_text           (final visible response)
+    ├── extracted_answer      (Option<String>)
+    ├── total_reward          (Option<f64>)
+    ├── internal_effort       (Option<ReasoningEffort>: Low | Medium | High | Budget(u32))
     ├── compute_used
-    ├── latency
-    └── metadata
+    │    ├── prompt_tokens
+    │    ├── thinking_tokens
+    │    ├── output_tokens
+    │    ├── latency_ms
+    │    └── estimated_cost_usd
+    └── metadata              (serde_json::Value)
+```
 
-This is fundamental.
+---
 
-The framework should not treat reasoning as simply one long string.
+## 9. Verifier System
 
-==================================================
-8. VERIFIER SYSTEM
-==================================================
+Every verifier returns a structured `VerificationResult`:
 
-Implement a generic Verifier interface.
+- `verifier_id: String`
+- `verdict: Verdict` (`Correct | Incorrect | Uncertain | Error(String)`)
+- `score: Option<f64>` (normalized `[0.0, 1.0]` when available)
+- `confidence: Option<f64>`
+- `critique: Option<String>` (structured rationale / CoT verification trace)
+- `error_type: Option<String>`
+- `step_scores: Vec<StepScore>` (optional per-step score, label, rationale; supports `first_error_index` for ProcessBench)
+- `explanation: Option<String>`
+- `verifier_compute: ComputeUsage` (verifier thinking tokens, output tokens, tool calls, latency, estimated cost)
+- `metadata: serde_json::Value`
 
-A verifier should return structured results:
+Verifier families to support:
 
-VerificationResult
+1. **Rule-based / Exact-match Verifier** — deterministic answer extraction, normalized math/numeric equivalence, regex/format checks.
+2. **GenPRM / ThinkPRM (Generative Process Reward Model)** — prompts a reasoning model to verify step-by-step via CoT critique *before* emitting a verdict (supports horizontal parallel verification and sequential verification compute scaling).
+3. **Discriminative PRM (via HTTP Sidecar or optional ONNX)** — token-level or step-level scalar scoring.
+4. **ORM (Outcome Reward Model)** — scores the final trajectory/outcome (via HTTP sidecar, generative prompt, or optional ONNX).
+5. **LLM Judge** — independent LLM evaluating candidate solutions (with explicit bias/calibration tracking).
+6. **Symbolic Verifier** — mathematical or formal verification (e.g., SymPy, Lean/proof assistant via HTTP sidecar).
+7. **Tool Verifier** — external tool execution via the pluggable `Sandbox` trait (Python execution, calculators, unit-test runners, SQL sandbox, schema validators).
+8. **Ensemble Verifier** — combines multiple independent verifiers (see Section 14).
 
-containing:
+### Sidecar Protocol (`POST /verify`)
 
-- score
-- confidence
-- label
-- error_type
-- step_scores
-- explanation
-- metadata
+Define a minimal, versioned JSON HTTP contract (`docs/sidecar_protocol.md`) so any Python PyTorch PRM, ORM, SymPy solver, or custom verifier can plug into KAHOLA cleanly without touching Rust code. Include request fields (`problem`, `trajectory`, `steps`, `options`) and response fields matching `VerificationResult`.
 
-Implement:
+---
 
-1. Process Reward Model
-2. Outcome Reward Model
-3. LLM Judge
-4. Rule-based verifier
-5. Symbolic verifier
-6. Tool verifier
-7. Ensemble verifier
+## 10. Reward Aggregation & Calibration
 
-PRM:
+Support step-level, trajectory-level, and hybrid reward aggregation via the `RewardAggregator` trait:
 
-Implement token-level or step-level scoring.
+- `mean`
+- `minimum` (weakest-link step scoring)
+- `weighted_mean`
+- `product`
+- `cumulative_reward`
+- `discounted_reward` (configurable `gamma`)
+- `learned` (optional external/sidecar aggregator weights)
+- custom user implementations
 
-ORM:
+Track calibration explicitly (temperature scaling hooks, reliability diagrams data, Expected Calibration Error / ECE, Brier score).
 
-Score the final trajectory/outcome.
+---
 
-LLM Judge:
+## 11. Search & Selection Engine
 
-Allow another LLM to evaluate a candidate.
+Every `SearchStrategy` operates solely against `Generator`, `Verifier`, and `BudgetController`.
 
-Rule verifier:
+Strategies:
 
-Support deterministic checks.
+- **A. Direct (Greedy / Single-shot)** — baseline (supports `ReasoningEffort` sweeps)
+- **B. Best-of-N** — `N` parallel rollouts with `verifier_argmax`, `majority_vote`, and `weighted_majority`
+- **C. Beam Search** — step-level branching & pruning (leveraging prefix caching when available)
+- **D. DVTS (Diverse Verifier Tree Search)** — parallel diverse subtrees scored by verifier
+- **E. Tree Search** — generic configurable expansion/scoring/pruning
+- **F. Monte Carlo Tree Search (MCTS)** — UCT selection, expansion, simulation/rollout, backpropagation
+- **G. Parallel-Distill-Refine / Tournament Voting** — synthesize or tournament-select across rollouts
+- **H. Adaptive Search** — budget-aware dynamic escalation (Section 13)
 
-Symbolic verifier:
-
-Provide an interface for mathematical or formal verification.
-
-Tool verifier:
-
-Allow verification through external tools such as:
-
-- Python execution
-- calculators
-- test runners
-- domain APIs
-
-Keep tool execution sandboxable.
-
-==================================================
-9. REWARD MODEL ABSTRACTION
-==================================================
-
-Support:
-
-Process Reward Models
-
-Outcome Reward Models
-
-Hybrid Reward Models
-
-Reward aggregation
-
-Step-level rewards
-
-Trajectory-level rewards
-
-Implement aggregation strategies:
-
-- mean
-- minimum
-- weighted mean
-- product
-- cumulative reward
-- discounted reward
-- learned aggregation
-
-Allow custom aggregation strategies.
-
-==================================================
-10. SEARCH ENGINE
-==================================================
-
-Create a generic SearchStrategy interface.
-
-Implement:
-
-A. Greedy Search
-
-B. Best-of-N
-
-C. Beam Search
-
-D. Tree Search
-
-E. Monte Carlo Tree Search
-
-F. Adaptive Search
-
-Each search algorithm must operate against the generic Generator and Verifier interfaces.
-
-Example:
-
-search(
-    problem,
-    generator,
-    verifier,
-    budget
-)
-
-The search engine must track:
+Every search run must track:
 
 - number of generations
-- tokens generated
-- verifier calls
-- total tokens
-- latency
-- estimated cost
-- maximum depth
-- branching factor
+- prompt tokens, thinking tokens, output tokens
+- verifier calls & verifier tokens
+- total tokens (generator + verifier)
+- wall-clock latency (p50/p95/total)
+- estimated cost (USD)
+- maximum depth & sequential rounds
+- branching factor / parallel width
 
-==================================================
-11. TEST-TIME COMPUTE
-==================================================
+---
 
-Make Test-Time Compute a first-class concept.
+## 12. Test-Time Compute & Trajectory Cache
 
-Create:
+### ComputeBudget & BudgetController
 
-ComputeBudget
+Make Test-Time Compute a first-class concept separating **generator vs. verifier** and **sequential vs. parallel** budgets:
 
-containing:
+- `max_tokens` (optionally split `max_thinking_tokens` / `max_output_tokens`)
+- `max_candidates` (parallel width)
+- `max_steps` / `max_search_depth`
+- `max_sequential_rounds` (critique/revise rounds)
+- `max_verifier_calls`
+- `max_verifier_tokens`
+- `max_latency_ms`
+- `max_cost_usd`
+- `concurrency_limit`
 
-- max_tokens
-- max_candidates
-- max_steps
-- max_verifier_calls
-- max_latency
-- max_cost
-- max_search_depth
+Support clean scaling experiments: **`1x`, `2x`, `4x`, `8x`, `16x` compute** (both via parallel rollouts and internal reasoning effort) and measure accuracy vs. total compute.
 
-Implement:
+### Content-Addressed Trajectory Cache
 
-BudgetController
+Cache generated trajectories in JSONL keyed by a deterministic **SHA-256 hash** of canonical `(model_id, system_prompt, problem_prompt, generation_params, reasoning_effort, seed)`.
 
-The system must support experiments such as:
+- **Write-once, replay-many:** enables the **Verifier Arena**, aggregation sweeps, and adaptive-policy simulations without re-running expensive generation.
+- Record cache hits/misses in the experiment `manifest.json`.
 
-1x compute
-2x compute
-4x compute
-8x compute
-16x compute
+---
 
-and measure accuracy versus compute.
+## 13. Adaptive Compute
 
-This should enable research into:
+Support dynamic allocation rather than spending fixed compute on every problem:
 
-"Does more inference-time compute actually improve reasoning?"
+- Easy problem → small compute budget (or low internal reasoning effort)
+- Uncertain problem → additional candidate rollouts
+- Difficult problem → deeper search / revision rounds
+- High verifier disagreement → stronger verifier (e.g., escalate from Rule/ORM → GenPRM/Tool) or additional verification
 
-==================================================
-12. ADAPTIVE COMPUTE
-==================================================
-
-Implement an adaptive inference mechanism.
-
-Instead of always allocating the same amount of compute:
-
-Easy problem
-→ small compute budget
-
-Uncertain problem
-→ additional candidates
-
-Difficult problem
-→ deeper search
-
-High verifier disagreement
-→ additional verification
-
-The system should support:
+Primitives to support:
 
 - confidence thresholds
-- verifier disagreement
-- early stopping
-- uncertainty
-- budget allocation
+- verifier disagreement (entropy / variance / split verdicts)
+- early stopping (e.g., consensus reached)
+- uncertainty estimation
+- dynamic budget allocation
 - dynamic candidate expansion
 
-==================================================
-13. SELF-VERIFICATION
-==================================================
+---
 
-Implement research primitives for:
+## 14. Self-Verification & Critique-Revise
 
-Generate
-→ Verify
-→ Critique
-→ Revise
-→ Re-verify
+Provide composable primitives for:
+
+```text
+Generate → Verify → Critique → Revise → Re-verify
+```
 
 Support:
 
-- self-critique
-- independent critique
-- verifier critique
-- multi-agent verification
+- self-critique (same generator)
+- independent critique (separate model/prompt)
+- verifier critique (fed directly from GenPRM / Tool verifier output)
+- multi-agent / multi-perspective verification
 
-Do not assume self-critique is reliable.
+Do **not** assume self-critique helps. The framework must let researchers compare **sequential critique-revise** against **parallel Best-of-N** at the **exact same total token budget**.
 
-The framework must allow experiments that measure whether critique actually improves correctness.
+---
 
-==================================================
-14. MULTI-VERIFIER SYSTEM
-==================================================
+## 15. Multi-Verifier System (`VerifierEnsemble`)
 
-Support multiple independent verifiers.
+Support composing multiple independent verifiers over the same candidate trajectory:
 
-Example:
-
+```text
 Candidate
     ↓
-PRM
-    ↓
-LLM Judge
-    ↓
-Rule Verifier
-    ↓
-Python Verifier
-    ↓
-Ensemble
-
-Implement:
-
-VerifierEnsemble
+Rule Verifier ──┐
+GenPRM / PRM  ──┼──► VerifierEnsemble ──► Aggregate Score / Verdict / Disagreement
+LLM Judge     ──┤
+Tool Verifier ──┘
+```
 
 Support:
 
-- voting
+- majority voting
 - weighted voting
 - score averaging
-- disagreement detection
-- verifier confidence
+- disagreement detection (split verdicts, score variance, pairwise agreement matrix)
+- verifier confidence weighting
 
-==================================================
-15. TOOL-AUGMENTED VERIFICATION
-==================================================
+---
 
-Create a generic tool verifier interface.
+## 16. Tool-Augmented Verification & Sandbox Boundary
 
-Examples:
+Support verification beyond purely textual reasoning:
 
-Mathematics:
+- **Mathematics:** LLM solution → Python / SymPy → verify equivalence or numeric check
+- **Coding:** LLM code → execute unit tests → verify pass/fail & stderr
+- **SQL:** LLM query → isolated SQLite/sandbox DB → verify result set
+- **Structured output:** LLM response → JSON Schema / format validator → verify
 
-LLM solution
-→ Python/SymPy
-→ verify result
+### Explicit Sandbox Requirement
 
-Coding:
+**Never** execute LLM-generated code directly via host `sh -c`. All execution goes through the `Sandbox` trait:
+- MVP: `SubprocessSandbox` with hard timeout, scrubbed environment variables, restricted working directory, stdout/stderr byte caps, and OS resource limits where available.
+- Later: container/VM/remote sandbox adapters (Docker, Modal, E2B, WASM).
 
-LLM code
-→ execute tests
-→ verify
+---
 
-SQL:
+## 17. Datasets
 
-LLM query
-→ database sandbox
-→ verify
-
-Structured output:
-
-LLM response
-→ schema validator
-→ verify
-
-This should allow KAHOLA to study verification beyond purely textual reasoning.
-
-==================================================
-16. DATASETS
-==================================================
-
-Design dataset adapters.
-
-Initial supported formats:
+Provide a generic `DatasetAdapter` trait supporting:
 
 - generic JSONL
-- Hugging Face Dataset
-- PRM-style step-labelled data
-- MATH-style reasoning
-- GSM-style mathematical problems
-- coding problems
+- Parquet (optional Cargo feature)
+- PRM-style step-labeled datasets (binary or continuous step labels)
+- **ProcessBench** (step-level error localization)
+- **MATH-500** & **AIME** (competition math)
+- **GSM8K** (fast smoke tests)
+- **LiveCodeBench** / coding unit-test datasets (`SWE-bench Verified` later)
 - custom user datasets
+
+Normalized fields:
+
+- `id`
+- `problem`
+- `solution` (optional)
+- `reasoning_steps` (optional)
+- `step_labels` (optional, plus `first_error_index` when available)
+- `ground_truth` / `final_answer` (optional)
+- `domain` / `difficulty` (optional)
+- `metadata`
 
 Do not hard-code a single benchmark.
 
-Create:
+---
 
-DatasetAdapter
+## 18. Training Boundary & Dataset Export
 
-with:
+KAHOLA does **not** reimplement PyTorch/TRL trainers in Rust. Instead, it produces high-signal verified data for downstream training in Python (`TRL`, `Open-R1`, `VeRL`, etc.):
 
-load()
-parse()
-normalize()
-split()
+- Export verified trajectories as clean **JSONL** (and optional Parquet) supporting:
+  - **RLVR / GRPO** (problem, rollout, ground-truth/tool reward, thinking vs. output split)
+  - **Preference / DPO** (chosen vs. rejected trajectories with verifier scores & critiques)
+  - **PRM step-supervision** (binary labels, continuous rewards, positive/negative step pairs, class-imbalance metadata)
+  - **ORM outcome-supervision** (trajectory + outcome label)
 
-Support datasets containing:
+Keep the `sidecars/` docs clear on how a Python PRM/ORM trained elsewhere is served back into KAHOLA via `POST /verify`.
 
-problem
+---
 
-solution
+## 19. Evaluation & Metrics
 
-reasoning_steps
+KAHOLA must measure far more than final accuracy:
 
-step_labels
+- **Task metrics:** Accuracy, `Pass@1`, `Pass@k`, `Best-of-N` accuracy, `Majority@N` accuracy
+- **Step & trajectory metrics:** Step accuracy, Trajectory accuracy, First-error localization (ProcessBench-compatible)
+- **Verifier Arena metrics:** Verifier accuracy, precision, recall, F1, false-positive rate, false-negative rate, pairwise verifier agreement/disagreement matrix
+- **Calibration:** Expected Calibration Error (ECE), Brier score, confidence vs. correctness bins
+- **Efficiency & scaling:** Search efficiency, tokens per solved problem, **thinking vs. output tokens**, **verifier calls & verifier tokens per solved problem**, latency (p50/p95/mean), estimated inference cost (USD)
+- **Tradeoff curves:** Accuracy / compute, Accuracy / latency, Accuracy / token, Accuracy / cost
 
-final_answer
+---
 
-metadata
+## 20. Built-in Research Experiments
 
-==================================================
-17. TRAINING
-==================================================
+Provide configuration templates for:
 
-Implement PRM training.
+1. **Baseline generation** (single-shot + optional internal reasoning-effort sweep)
+2. **Best-of-N** (random, oracle, majority vote, weighted vote)
+3. **PRM-guided Best-of-N** (discriminative sidecar PRM & GenPRM)
+4. **ORM-guided selection**
+5. **Beam Search**
+6. **DVTS**
+7. **MCTS**
+8. **Self-verification**
+9. **Critique + refinement** (vs. compute-matched parallel Best-of-N)
+10. **Multi-verifier ensemble**
+11. **Adaptive test-time compute**
+12. **Tool-based / RLVR verification**
+13. **Compute scaling experiment** (`1x`, `2x`, `4x`, `8x`, `16x` budgets)
+14. **Verifier Arena** (all verifiers compared on one cached trajectory set)
 
-Support:
+---
 
-- binary step labels
-- continuous rewards
-- positive/negative step supervision
-- class imbalance
-- weighted losses
+## 21. Experiment Result & Reproducibility Format
 
-Implement ORM training.
+Every experiment writes a self-contained run directory containing:
 
-Create a generic Trainer interface.
+- `config.toml` — exact config snapshot
+- `manifest.json` — timestamp, git commit SHA (if available), random seed, generator/verifier IDs, dataset version/hash, cache hit/miss stats, host info
+- `trajectories.jsonl` — cached trajectories
+- `verifications.jsonl` — per-verifier structured results + verifier compute
+- `summary.json` — structured metrics, for example:
 
-Avoid building a replacement for Hugging Face Trainer unless required.
-
-Use existing libraries wherever practical.
-
-==================================================
-18. EVALUATION
-==================================================
-
-KAHOLA must measure more than final accuracy.
-
-Implement metrics for:
-
-Accuracy
-
-Pass@1
-
-Pass@k
-
-Best-of-N accuracy
-
-Step accuracy
-
-Trajectory accuracy
-
-Verifier accuracy
-
-Verifier precision
-
-Verifier recall
-
-Calibration
-
-Expected Calibration Error
-
-Confidence vs correctness
-
-Search efficiency
-
-Tokens per solved problem
-
-Verifier calls per solved problem
-
-Latency
-
-Estimated inference cost
-
-Accuracy / compute tradeoff
-
-Accuracy / latency tradeoff
-
-Accuracy / token tradeoff
-
-==================================================
-19. RESEARCH EXPERIMENTS
-==================================================
-
-Provide built-in experiment templates.
-
-Experiment 1:
-
-Baseline generation
-
-Experiment 2:
-
-Best-of-N
-
-Experiment 3:
-
-PRM-guided Best-of-N
-
-Experiment 4:
-
-ORM-guided Best-of-N
-
-Experiment 5:
-
-Beam Search
-
-Experiment 6:
-
-MCTS
-
-Experiment 7:
-
-Self-verification
-
-Experiment 8:
-
-Critique + refinement
-
-Experiment 9:
-
-Multi-verifier ensemble
-
-Experiment 10:
-
-Adaptive test-time compute
-
-Experiment 11:
-
-Tool-based verification
-
-Experiment 12:
-
-Compute scaling experiment
-
-The output should produce structured experiment results.
-
-==================================================
-20. EXPERIMENT RESULT FORMAT
-==================================================
-
-Every experiment should produce something similar to:
-
+```json
 {
-    "experiment": "prm_best_of_n",
-    "model": "...",
-    "dataset": "...",
-    "compute_budget": ...,
-    "num_candidates": ...,
-    "accuracy": ...,
-    "pass_at_1": ...,
-    "pass_at_k": ...,
-    "tokens_generated": ...,
-    "verifier_calls": ...,
-    "latency_ms": ...,
-    "estimated_cost": ...
+  "experiment": "prm_best_of_n",
+  "model": "...",
+  "verifier": "...",
+  "dataset": "math500",
+  "seed": 42,
+  "compute_budget": { "max_candidates": 8, "max_tokens": 32768 },
+  "num_candidates": 8,
+  "accuracy": 0.0,
+  "pass_at_1": 0.0,
+  "pass_at_k": 0.0,
+  "majority_at_n": 0.0,
+  "thinking_tokens": 0,
+  "output_tokens": 0,
+  "verifier_calls": 0,
+  "verifier_tokens": 0,
+  "tokens_per_solved": 0.0,
+  "latency_p50_ms": 0,
+  "latency_p95_ms": 0,
+  "estimated_cost_usd": 0.0,
+  "ece": 0.0
 }
+```
 
-Results must be reproducible.
+Every experiment must be reproducible from its `config.toml` and `manifest.json`.
 
-==================================================
-21. REPRODUCIBILITY
-==================================================
+---
 
-Implement:
+## 22. Observability & Optional Visualization
 
-- random seeds
-- deterministic settings where possible
-- experiment configuration snapshots
-- model configuration snapshots
-- dataset version information
-- git commit information where available
+### Lightweight Tracing
 
-Every experiment should be reproducible from its configuration.
+Researchers must be able to inspect any problem run in human-readable CLI output and structured JSON:
 
-==================================================
-22. OBSERVABILITY
-==================================================
+```text
+Problem [math_042]
+  Candidate 1 (thinking: 412 tok, output: 185 tok)
+    Step 1 → score: 0.94 [ok]
+    Step 2 → score: 0.88 [ok]
+    Step 3 → score: 0.31 [err: arithmetic_slip]
+  Candidate 2 (thinking: 389 tok, output: 162 tok)
+    Step 1 → score: 0.91 [ok]
+    Step 2 → score: 0.93 [ok]
+  Search decision: selected Candidate 2 (weighted_majority, verifier_agreement=0.87)
+  Final answer: 42
+  Ground-truth evaluation: CORRECT
+```
 
-Implement lightweight tracing.
+### Optional Visualization Utilities
 
-A researcher should be able to inspect:
-
-Problem
-
-Candidate 1
-    Step 1 → score
-    Step 2 → score
-    Step 3 → score
-
-Candidate 2
-    Step 1 → score
-    Step 2 → score
-
-Search decision
-
-Selected trajectory
-
-Final answer
-
-Evaluation result
-
-This should be exportable as JSON.
-
-==================================================
-23. RESEARCH VISUALIZATION
-==================================================
-
-Create optional utilities to visualize:
+Support exporting data (JSON/CSV) suitable for plotting (never a mandatory runtime dependency):
 
 - search trees
-- candidate trajectories
-- step-level rewards
-- verifier confidence
-- compute vs accuracy
-- candidate ranking
-- verifier disagreement
+- candidate trajectories & step-level rewards
+- verifier confidence & calibration (reliability diagrams)
+- compute vs. accuracy scaling curves
+- candidate ranking & verifier disagreement matrices
 
-Do not make visualization a mandatory dependency.
+---
 
-==================================================
-24. MODEL PROVIDER ABSTRACTION
-==================================================
+## 23. Model Provider & Hardware Abstraction
 
-KAHOLA must NOT assume one model vendor.
+Support provider adapters behind the `Generator` trait:
 
-Support adapters for:
+- `vLLM` (via OpenAI-compatible HTTP)
+- `SGLang` (via OpenAI-compatible HTTP — preferred for prefix/radix-cached branching)
+- `Ollama`
+- OpenAI-compatible endpoints
+- Anthropic-compatible endpoints
+- Generic HTTP endpoints
+- Deterministic `MockGenerator` (for offline CI & demos)
 
-Local Hugging Face models
+Hardware posture:
 
-vLLM
+- The Rust harness compiles and runs natively on **CPU, macOS (Apple Silicon / Intel), and Linux (x86_64 / ARM64)**.
+- Do not assume CUDA exists locally. GPU execution happens behind inference/sidecar servers with graceful fallback and clear connection errors.
 
-Ollama
+---
 
-OpenAI-compatible endpoints
+## 24. CLI
 
-Generic HTTP endpoints
+Provide a crisp `clap`-based CLI binary `kahola`:
 
-The generator interface should hide provider-specific details.
+```text
+kahola run configs/experiments/best_of_n.toml
+kahola generate --config configs/experiments/best_of_n.toml --out runs/math500_rollouts.jsonl
+kahola arena --trajectories runs/math500_rollouts.jsonl --config configs/experiments/verifier_arena.toml
+kahola search --problem "..." --strategy best_of_n --n 16
+kahola evaluate --results runs/arena_results.jsonl
+kahola benchmark --dataset math500 --model ... --verifier gen_prm
+kahola inspect runs/latest --problem math_042
+kahola export --results runs/arena_results.jsonl --format rlvr --out runs/rlvr_dataset.jsonl
+```
 
-==================================================
-25. HARDWARE
-==================================================
+---
 
-The framework should work on:
+## 25. Benchmarking & Research Safety
 
-CPU
+### Benchmark Abstraction
 
-Apple Silicon
+A benchmark config ties together: dataset adapter, task type, evaluator, primary/secondary metrics, generation settings, verifier set, and compute budget. Adding a new benchmark should only require a config file and (if non-standard format) a small `DatasetAdapter`.
 
-CUDA GPUs
+### Scientific Rigor (Do NOT Assume)
 
-Multi-GPU where supported
+KAHOLA is a research framework. Do **not** assume that:
 
-Do not assume CUDA.
-
-Provide graceful degradation.
-
-==================================================
-26. CLI
-==================================================
-
-Provide commands such as:
-
-kahola train-prm
-
-kahola train-orm
-
-kahola evaluate
-
-kahola search
-
-kahola experiment
-
-kahola benchmark
-
-kahola inspect
-
-Examples:
-
-kahola experiment configs/experiments/best_of_n.yaml
-
-kahola search \
-    --problem "..." \
-    --strategy best_of_n \
-    --n 16
-
-kahola evaluate \
-    --dataset gsm8k \
-    --model ... \
-    --verifier prm
-
-==================================================
-27. RESEARCH NOTEBOOKS
-==================================================
-
-Create:
-
-notebooks/
-
-01_baseline.ipynb
-
-02_best_of_n.ipynb
-
-03_prm.ipynb
-
-04_verifier_comparison.ipynb
-
-05_mcts.ipynb
-
-06_adaptive_compute.ipynb
-
-07_compute_scaling.ipynb
-
-These should demonstrate the research workflow.
-
-==================================================
-28. BENCHMARKING
-==================================================
-
-Create a benchmark abstraction.
-
-A benchmark should define:
-
-- dataset
-- task type
-- evaluator
-- metric
-- generation settings
-- verifier
-- compute budget
-
-The framework should make it easy to add new benchmarks.
-
-==================================================
-29. RESEARCH SAFETY / SCIENTIFIC RIGOR
-==================================================
-
-KAHOLA is a research framework.
-
-Do NOT assume that:
-
-- chain-of-thought is always truthful
-- longer reasoning is always better
-- PRMs are always reliable
+- chain-of-thought or `<think>` traces are always faithful
+- longer reasoning or more test-time compute always improves accuracy
+- PRMs (discriminative or generative) are always reliable
 - self-consistency guarantees correctness
 - LLM judges are unbiased
 - verifier scores represent actual correctness
-- additional compute always improves performance
+- self-critique outperforms spending the same tokens on parallel sampling
 
-The framework must make these assumptions experimentally testable.
+Always distinguish clearly in types and serialized outputs between:
 
-Clearly distinguish:
+1. Observed model output (`answer_text`)
+2. Model-generated explanation / rationale (`reasoning_text`, `critique`)
+3. Verifier score & verdict + verifier compute (`VerificationResult`)
+4. Ground-truth evaluation (`EvaluationResult`)
+5. Human evaluation (optional annotation field)
 
-Observed result
+Never swallow verifier errors or hide failed/timed-out rollouts.
 
-Model-generated explanation
+---
 
-Verifier score
+## 26. Avoid These Design Mistakes
 
-Ground-truth evaluation
-
-Human evaluation
-
-==================================================
-30. AVOID THESE DESIGN MISTAKES
-==================================================
-
-Do NOT:
+Do **NOT**:
 
 - create a monolithic framework
-- hard-code Llama
-- hard-code PRM800K
-- hard-code one dataset
-- hard-code one API provider
-- make cloud APIs mandatory
-- assume CUDA
-- make experiment tracking mandatory
-- couple search directly to Transformers
-- mix evaluation logic with model inference
-- hide compute consumption
-- hide verifier failures
+- reimplement PyTorch, Hugging Face Transformers, TRL, or SymPy in Rust
+- hard-code Llama, a single model, PRM800K, one dataset, or one API vendor
+- make cloud APIs or external experiment trackers mandatory
+- assume CUDA locally
+- mix ground-truth evaluation logic into `Generator` or `Verifier`
+- hide compute consumption (especially verifier compute & failed calls)
+- hide verifier failures behind silent defaults
+- execute raw LLM-generated code on the host shell without `Sandbox` isolation
+- split into 10 crates before a single crate works cleanly end-to-end
+- write `todo!()` / `unimplemented!()` placeholder stubs
 
-Keep interfaces clean.
+---
 
-==================================================
-31. RESEARCH-FIRST README
-==================================================
+## 27. Research-First README & Documentation
 
-The README should explain:
+### README Sections
+What is KAHOLA? · Why inference-time compute & the Rust harness + sidecar design? · Process supervision, PRM, GenPRM, ORM, Verification, Verifier Arena, Search & Adaptive TTC · How KAHOLA differs from a normal LLM inference library · Mermaid architecture diagram · Build & installation · Quickstart (offline mock demo) · Baseline, Best-of-N, PRM/GenPRM, Verifier Arena, Adaptive Compute examples · Experiment config guide · Adding a new model, verifier, HTTP sidecar, search algorithm, or benchmark · Research roadmap · Known limitations.
 
-What is KAHOLA?
+### Mermaid Architecture Diagram
 
-Why does inference-time compute matter?
-
-What is process supervision?
-
-What is a PRM?
-
-What is an ORM?
-
-What is verification?
-
-What is search?
-
-What is adaptive test-time compute?
-
-How does KAHOLA differ from a normal LLM inference library?
-
-Architecture diagram
-
-Installation
-
-Quickstart
-
-Baseline example
-
-Best-of-N example
-
-PRM example
-
-MCTS example
-
-Adaptive compute example
-
-Experiment configuration
-
-Adding a new model
-
-Adding a new verifier
-
-Adding a new search algorithm
-
-Adding a new benchmark
-
-Research roadmap
-
-==================================================
-32. ARCHITECTURE DIAGRAM
-==================================================
-
-Include a Mermaid architecture diagram in README:
-
+```mermaid
 flowchart TD
-
     Problem --> Generator
-
-    Generator --> Candidates
-
-    Candidates --> Verifier
-
+    Generator --> TrajectoryCache
+    TrajectoryCache --> Verifier
+    TrajectoryCache --> Search
     Verifier --> Search
-
-    Search --> Candidates
-
+    Search --> TrajectoryCache
     Search --> SelectedTrajectory
-
     SelectedTrajectory --> Evaluator
-
     Evaluator --> Results
-
+    Evaluator --> Exporter
     BudgetController --> Generator
     BudgetController --> Verifier
     BudgetController --> Search
-
-==================================================
-33. TESTING
-==================================================
-
-Create comprehensive tests.
-
-Unit tests:
-
-- trajectory
-- candidate
-- parser
-- verifier
-- reward aggregation
-- search
-- budget controller
-- evaluation metrics
-
-Integration tests:
-
-- generator → verifier
-- generator → search
-- PRM → search
-- MCTS → verifier
-- adaptive compute
-
-Use mocked models wherever possible.
-
-Tests must run without downloading large models.
-
-==================================================
-34. QUALITY REQUIREMENTS
-==================================================
-
-Use:
-
-- strong type hints
-- dataclasses or Pydantic models where appropriate
-- clean interfaces
-- meaningful exceptions
-- docstrings
-- modular code
-- lint-friendly code
-- formatting
-- static type checking
-
-Prefer:
-
-Ruff
-
-Pytest
-
-MyPy or Pyright
-
-==================================================
-35. DOCUMENTATION
-==================================================
-
-Create documentation explaining the conceptual architecture.
-
-Include:
-
-docs/
-
-architecture.md
-
-concepts.md
-
-verifiers.md
-
-search.md
-
-test_time_compute.md
-
-experiments.md
-
-datasets.md
-
-contributing.md
-
-==================================================
-36. IMPLEMENTATION REQUIREMENT
-==================================================
-
-This is NOT a mock repository.
-
-Generate functional code.
-
-Do not use placeholder implementations such as:
-
-pass
-
-TODO
-
-"implementation goes here"
-
-unless absolutely unavoidable for an external integration.
-
-All core algorithms must have working implementations.
-
-However, external model providers may use clean adapters where credentials/configuration are required.
-
-==================================================
-37. PHASED IMPLEMENTATION
-==================================================
-
-Build the project in phases.
-
-PHASE 1
-
-Core abstractions:
-
-- Candidate
-- Trajectory
-- Generator
-- Verifier
-- SearchStrategy
-- Evaluator
-- ComputeBudget
-
-PHASE 2
-
-Baseline generation
-
-PHASE 3
-
-Best-of-N
-
-PHASE 4
-
-PRM
-
-PHASE 5
-
-ORM
-
-PHASE 6
-
-Beam Search
-
-PHASE 7
-
-Tree Search
-
-PHASE 8
-
-MCTS
-
-PHASE 9
-
-Self-verification
-
-PHASE 10
-
-Adaptive compute
-
-PHASE 11
-
-Tool verification
-
-PHASE 12
-
-Experiment framework
-
-PHASE 13
-
-Benchmarking
-
-PHASE 14
-
-Documentation
-
-PHASE 15
-
-Testing and packaging
-
-Do not attempt to make every advanced feature production-grade before validating the core abstractions.
-
-==================================================
-38. MVP
-==================================================
-
-The initial working MVP must support:
-
-Problem
-
-→ Generator
-
-→ N candidates
-
-→ Verifier
-
-→ Best candidate
-
-→ Evaluator
-
-→ Metrics
-
-The MVP should demonstrate:
-
-Baseline
-
-vs
-
-Best-of-N
-
-vs
-
-Verifier-guided Best-of-N
-
-using a small publicly available reasoning dataset or synthetic dataset.
-
-The framework must run locally without requiring proprietary APIs.
-
-==================================================
-39. FUTURE RESEARCH EXTENSIONS
-==================================================
-
-Design the architecture so that future research can add:
+    Sidecar["Python Sidecar (PRM / ORM / SymPy)"] -. HTTP /verify .-> Verifier
+```
+
+### Documentation Files (`docs/`)
+`architecture.md`, `concepts.md`, `verifiers.md`, `search.md`, `test_time_compute.md`, `verifier_arena.md`, `sidecar_protocol.md`, `experiments.md`, `datasets.md`, `contributing.md` (created progressively as features land).
+
+---
+
+## 28. Testing & Quality Requirements
+
+- **Unit tests:** trajectory (`<think>` parsing & token split), candidate, step parser, reward aggregation, calibration/ECE, rule verifier, ensemble disagreement, budget controller, cache key hashing, evaluation metrics.
+- **Integration tests:** `generator → cache → verifier`, `generator → Best-of-N`, `Verifier Arena` replay over cached trajectories, `OpenAiCompatGenerator` & `HttpSidecarVerifier` tested via **`wiremock`**, `adaptive compute` escalation, `SubprocessSandbox` timeout/isolation.
+- All tests must run **100% offline** with zero model downloads or API keys.
+- **Quality:** `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, strong types, doc comments on public APIs, meaningful `thiserror` variants, no `unwrap()` in library paths.
+
+---
+
+## 29. Phased Implementation (Full Vision, Incremental Delivery)
+
+Do not try to implement every advanced algorithm before validating the core abstractions. Build in clean, working phases — no `todo!()` placeholders:
+
+1. **Phase 1 — Core + Cache + Offline MVP (Start Here)**
+   - Single Cargo crate with `core/` types, traits, `BudgetController`, `error.rs`, `config.rs`
+   - `MockGenerator`, `RuleVerifier`, `Direct`, `BestOfN` (argmax + majority + weighted vote)
+   - Content-addressed JSONL trajectory cache + `manifest.json` reproducibility metadata
+   - Basic `Verifier Arena` replay runner & CLI demo + offline unit/integration tests
+2. **Phase 2 — Real Model Backends & Modern Verifiers**
+   - `OpenAiCompatGenerator` (vLLM, SGLang, Ollama, hosted APIs) with bounded concurrency and `<think>` / `reasoning_content` parsing
+   - `GenPrmVerifier` & `LlmJudgeVerifier` (tracked verifier compute)
+   - `HttpSidecarVerifier` + `docs/sidecar_protocol.md` (reference contract for Python PRM/ORM/SymPy servers)
+   - `wiremock` integration tests
+3. **Phase 3 — Full Metrics, Critique-Revise, Adaptive & Sandbox**
+   - Full `evaluation/` metrics: Pass@k, ProcessBench first-error localization, P/R/F1, ECE/Brier, disagreement matrix, efficiency curves
+   - `CritiqueRevise` / self-verification loop (compute-matched comparison vs. Best-of-N)
+   - `Adaptive` search strategy & `VerifierEnsemble`
+   - `Sandbox` trait + resource-limited `SubprocessSandbox` + `ToolVerifier`
+   - `kahola export` for RLVR / GRPO / DPO / PRM JSONL datasets
+4. **Phase 4 — Advanced Search & Scaling**
+   - `Beam Search`, `DVTS`, `Tree Search`, `MCTS`, `Parallel-Distill-Refine` / Tournament voting
+   - `AnthropicCompat` & generic HTTP adapters; `1x–16x` compute scaling templates
+   - Visualization data exports & complete `docs/` suite
+5. **Phase 5 — Optional Extensions (After Real Arena Results)**
+   - Feature-gated `parquet` (Arrow/Parquet) and `onnx` (`ort` local classifiers)
+   - Container/remote sandboxes (Docker, Modal, E2B, WASM)
+   - Split into Cargo workspace if build times or feature isolation warrant it
+
+---
+
+## 30. Future Research Extensions
+
+Keep the architecture capable of supporting (without implementing upfront):
 
 - speculative reasoning
 - latent reasoning
-- hidden-state verification
-- reasoning model comparison
-- test-time reinforcement learning
-- reinforcement learning with verifiers
+- hidden-state verification (via sidecar)
+- reasoning model comparisons (internal vs. external TTC)
+- test-time reinforcement learning (TTRL)
+- reinforcement learning with verifiers (RLVR)
 - verifier-guided generation
-- process supervision
-- preference optimization
-- reward hacking detection
-- reward model gaming
-- verifier exploitation
-- adversarial reasoning
-- uncertainty estimation
-- selective prediction
+- process supervision & preference optimization
+- reward hacking & reward-model gaming detection
+- verifier exploitation & adversarial reasoning
+- uncertainty estimation & selective prediction
 - confidence-based stopping
-- parallel search
-- distributed search
-- asynchronous inference
+- parallel & distributed search
+- asynchronous batched inference
 - multi-agent search
-- tool-use planning
-- agentic reasoning
-- long-horizon planning
+- tool-use planning, agentic reasoning & long-horizon planning
 
-Do not implement all of these now.
+---
 
-Make the architecture capable of supporting them.
+## 31. Scientific Output (Questions KAHOLA Must Answer)
 
-==================================================
-40. SCIENTIFIC OUTPUT
-==================================================
+These should be first-class experiment types:
 
-KAHOLA should eventually allow researchers to answer questions such as:
+- *"Does additional inference-time compute improve accuracy?"*
+- *"How much compute is required for a given accuracy?"*
+- *"When should compute go into internal thinking vs. parallel rollouts?"*
+- *"Does a PRM actually identify correct reasoning steps?"*
+- *"Does a GenPRM/ThinkPRM outperform a discriminative PRM or ORM on a given task?"*
+- *"When does Best-of-N stop helping?"*
+- *"When does MCTS or DVTS outperform Best-of-N?"*
+- *"Can adaptive compute achieve the same accuracy at lower cost?"*
+- *"How reliable and well-calibrated are LLM judges?"*
+- *"When do verifiers disagree—and does disagreement predict errors?"*
+- *"Can models exploit their verifiers?"*
+- *"Does self-critique outperform spending the same tokens on parallel sampling?"*
+- *"Does process supervision improve out-of-domain generalization?"*
+- *"How does verification quality affect search quality?"*
 
-"Does additional inference-time compute improve accuracy?"
+---
 
-"How much compute is required for a given accuracy?"
+## 32. Final Implementation Instruction
 
-"Does a PRM actually identify correct reasoning steps?"
+When bootstrapping KAHOLA:
 
-"Does an ORM outperform a PRM for a particular task?"
+1. Create the single-crate Rust package structure for **Phase 1**.
+2. Implement core types, traits, `BudgetController`, and JSONL trajectory cache.
+3. Implement the offline MVP (`MockGenerator`, `RuleVerifier`, `Direct`, `BestOfN`, basic `Verifier Arena` comparing at least two verifiers against `tests/fixtures/sample_problems.jsonl`).
+4. Add unit and integration tests and verify `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` pass cleanly.
+5. Run one end-to-end CLI experiment and confirm `manifest.json`, `trajectories.jsonl`, `verifications.jsonl`, and `summary.json` are generated accurately.
+6. Progressively implement Phases 2–5 only after validating Phase 1.
 
-"When does Best-of-N stop helping?"
-
-"When does MCTS outperform Best-of-N?"
-
-"Can adaptive compute achieve the same accuracy at lower cost?"
-
-"How reliable are LLM judges?"
-
-"When do verifiers disagree?"
-
-"Can models exploit their verifiers?"
-
-"Does process supervision improve generalization?"
-
-"How does verification quality affect search quality?"
-
-These questions should be first-class experiment types.
-
-==================================================
-41. FINAL IMPLEMENTATION INSTRUCTION
-==================================================
-
-Start by creating the complete repository.
-
-Before implementing advanced algorithms:
-
-1. Create the package structure.
-2. Implement the core abstractions.
-3. Implement the MVP.
-4. Add tests.
-5. Add one end-to-end experiment.
-6. Verify the experiment works.
-7. Then progressively add advanced search and verification algorithms.
-
-Do not create thousands of lines of unnecessary code.
-
-Prioritize:
-
-Correctness
-
-Clarity
-
-Extensibility
-
-Reproducibility
-
-Scientific usefulness
-
-KAHOLA should feel like a serious research framework rather than another generic LLM wrapper.
-
-At the end, provide:
+At the end of bootstrapping, provide:
 
 1. Repository tree
-2. Architecture explanation
-3. Installation instructions
+2. Architecture explanation (including the Rust/sidecar boundary)
+3. Build & installation instructions
 4. MVP usage example
-5. Example experiment
+5. Example experiment (`Verifier Arena` + `Best-of-N`)
 6. Test instructions
 7. Research roadmap
 8. Known limitations
-```
-
-### One important change I would make beyond the prompt
-
-I would **not** position KAHOLA as another "PRM framework."
-
-The research landscape has moved toward a broader question:
-
-**How should an inference-time reasoning system spend computation?**
-
-That gives you a much stronger conceptual model:
-
-```text
-                    KAHOLA
-                       │
-          ┌────────────┴────────────┐
-          │                         │
-      GENERATION                 VERIFICATION
-          │                         │
-   ┌──────┼──────┐        ┌─────────┼─────────┐
-   │      │      │        │         │         │
-  LLM   Agent   Tool     PRM       ORM     LLM Judge
-   │
-   └──────────┬──────────┘
-              │
-          CANDIDATES
-              │
-              ▼
-        ┌─────────────┐
-        │    SEARCH   │
-        ├─────────────┤
-        │ Best-of-N   │
-        │ Beam        │
-        │ Tree        │
-        │ MCTS        │
-        │ Adaptive    │
-        └──────┬──────┘
-               │
-               ▼
-        COMPUTE BUDGET
-               │
-               ▼
-          FINAL ANSWER
-               │
-               ▼
-           EVALUATION
-```
-
-
-One thing I would deliberately add later is a **"Verifier Arena"**: given the same set of generated trajectories, KAHOLA could pit PRMs, ORMs, LLM judges, symbolic verifiers and tool-based verifiers against ground truth and measure which verifiers actually select correct reasoning. That could become one of the more interesting research components of the project.

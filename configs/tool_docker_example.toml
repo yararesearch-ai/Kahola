@@ -1,0 +1,33 @@
+# Example config for Docker-isolated Python tool verification (requires Docker daemon)
+name = "tool_docker_example"
+seed = 42
+dataset_path = "tests/fixtures/sample_problems.jsonl"
+output_dir = "runs"
+
+[generator]
+kind = "mock"
+id = "mock-reasoner-v1"
+base_accuracy = 0.5
+
+[strategy]
+kind = "best_of_n"
+n = 4
+selection = "verifier_argmax"
+
+[[verifiers]]
+kind = "tool"
+id = "tool_python_docker"
+program = "python3"
+timeout_ms = 5000
+sandbox = "docker"
+
+[verifiers.docker]
+image = "python:3.12-slim"
+memory_mb = 256
+cpus = 1.0
+pids_limit = 64
+
+[budget]
+max_candidates = 4
+max_verifier_calls = 4
+concurrency_limit = 2

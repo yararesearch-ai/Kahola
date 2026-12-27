@@ -1,0 +1,169 @@
+# ==============================================================================
+# KAHOLA — .gitignore
+# Rust-first reasoning, verification & test-time compute research harness
+# (with optional Python/PyTorch/SymPy/Lean sidecars)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Rust / Cargo
+# ------------------------------------------------------------------------------
+# Note: Cargo.lock is intentionally tracked (binary crate).
+/target/
+**/*.rs.bk
+*.pdb
+
+# Coverage & profiling artifacts
+*.profraw
+*.profdata
+lcov.info
+tarpaulin-report.*
+/cobertura.xml
+
+# ------------------------------------------------------------------------------
+# KAHOLA Experiment Runs, Caches & Local Outputs
+# ------------------------------------------------------------------------------
+# Anchored to repo root so source modules like src/cache/ are never ignored.
+/runs/
+/cache/
+/exports/
+/artifacts/
+
+# Local experiment/endpoint config overrides
+*.local.toml
+
+# Local-only notes & scratch docs (never committed)
+/docs/local/
+
+# Large local datasets & columnar formats (tests/fixtures/*.jsonl stays tracked)
+/datasets/raw/
+/datasets/cache/
+*.parquet
+*.arrow
+*.feather
+*.h5
+*.hdf5
+
+# ------------------------------------------------------------------------------
+# Environment Variables & Secrets
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.template
+
+*.pem
+*.key
+secrets.*
+!secrets.example.*
+
+# ------------------------------------------------------------------------------
+# Python Sidecars (FastAPI / PRM / ORM / SymPy)
+# ------------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments (avoid bare `env/` so modules named `env` aren't ignored)
+.venv/
+venv/
+.virtualenv/
+
+# Packaging & tooling caches
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# ------------------------------------------------------------------------------
+# ML Models, Checkpoints & Experiment Tracking
+# ------------------------------------------------------------------------------
+/models/
+/checkpoints/
+/weights/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.gguf
+*.ggml
+pytorch_model*.bin
+
+/wandb/
+/mlruns/
+/tb_logs/
+events.out.tfevents.*
+.huggingface/
+hf_cache/
+
+# ------------------------------------------------------------------------------
+# Lean / Formal Prover Sidecar
+# ------------------------------------------------------------------------------
+.lake/
+
+# ------------------------------------------------------------------------------
+# Logs, Temporary & Backup Files
+# ------------------------------------------------------------------------------
+/logs/
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.pid
+*.sock
+
+# ------------------------------------------------------------------------------
+# Editors & IDEs
+# ------------------------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+
+.idea/
+*.iml
+
+*.swp
+*.swo
+.*.swp
+*~
+
+.zed/
+*.sublime-workspace
+*.sublime-project
+
+# ------------------------------------------------------------------------------
+# Operating Systems
+# ------------------------------------------------------------------------------
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Linux
+.nfs*
+.Trash-*
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+*.lnk
+
+# Misc
+docs/local/

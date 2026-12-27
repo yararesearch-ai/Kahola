@@ -1,0 +1,57 @@
+# Example config for Phase 2 live backends (vLLM / SGLang / Ollama + GenPRM + HTTP Sidecar)
+name = "live_arena_example"
+seed = 42
+dataset_path = "tests/fixtures/sample_problems.jsonl"
+output_dir = "runs"
+cache_path = "runs/cache/live_trajectories.jsonl"
+
+[generator]
+kind = "openai_compat"
+id = "local-sglang"
+base_url = "http://127.0.0.1:8000/v1"
+model = "Qwen/Qwen3-8B"
+# api_key_env = "OPENAI_API_KEY"
+timeout_secs = 120
+max_retries = 2
+input_cost_per_million_usd = 0.0
+output_cost_per_million_usd = 0.0
+
+[strategy]
+kind = "best_of_n"
+n = 8
+selection = "weighted_majority"
+
+[[verifiers]]
+kind = "rule_format"
+id = "rule_format"
+
+[[verifiers]]
+kind = "step_arithmetic"
+id = "step_arithmetic"
+
+[[verifiers]]
+kind = "gen_prm"
+id = "gen_prm"
+temperature = 0.0
+max_tokens = 1024
+reasoning_effort = "medium"
+seed = 101
+
+[verifiers.generator]
+kind = "openai_compat"
+id = "judge-model"
+base_url = "http://127.0.0.1:8000/v1"
+model = "Qwen/Qwen3-8B"
+timeout_secs = 120
+
+[[verifiers]]
+kind = "http_sidecar"
+id = "python_prm_sidecar"
+base_url = "http://127.0.0.1:8100"
+path = "/verify"
+timeout_secs = 60
+
+[budget]
+max_candidates = 8
+max_verifier_calls = 32
+concurrency_limit = 4
